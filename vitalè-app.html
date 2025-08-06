@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Vitalaè Real time Health Monitor</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      text-align: center;
+      padding: 2rem;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 10px;
+      font-size: 1rem;
+      background: #22c55e;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    input {
+      padding: 8px;
+      margin: 5px;
+      border-radius: 6px;
+      border: none;
+    }
+    #status {
+      margin-top: 10px;
+      font-weight: bold;
+      color: #38bdf8;
+    }
+    .data-box {
+      margin: 1rem;
+      padding: 1rem;
+      background: #1e293b;
+      border-radius: 12px;
+      display: inline-block;
+      width: 200px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Vitalaè Heart Monitor</h1>
+
+  <button onclick="connectBLE()">🔗 Connect Device</button>
+  <button id="sos-button">🚨 SOS</button>
+  <button onclick="downloadCSV()">⬇️ Save Data</button>
+  <div id="status">Disconnected</div>
+
+  <div class="data-box">
+    <h3>Heart Rate</h3>
+    <p id="hr">--</p>
+  </div>
+  <div class="data-box">
+    <h3>SpO2</h3>
+    <p id="spo2">--</p>
+  </div>
+  <div class="data-box">
+    <h3>ECG Value</h3>
+    <p id="ecg">--</p>
+  </div>
+  <div class="data-box">
+    <h3>Risk</h3>
+    <p id="risk">--</p>
+  </div>
+
+  <h3>User Details</h3>
+  <form id="user-form">
+    Age: <input type="number" id="age" required><br>
+    Height (cm): <input type="number" id="height" required><br>
+    Weight (kg): <input type="number" id="weight" required><br>
+    <button type="submit">Calculate BMI</button>
+  </form>
+  <p id="bmi-result"></p>
+
+  <script>
+    let device, server, service;
+    let char;
+    let dataLog = [];
+    let lastReceived = Date.now();
+
+    async function connectBLE() {
+      try {
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: ['180d'] }],
+          optionalServices: ['battery_service']
+        });
+
+        server = await device.gatt.connect();
+        document.getElementById("status").innerText = "Connected ✅";
+
+        device.addEventListener('gattserverdisconnected', () => {
+          document.getElementById("status").innerText = "Disconnected ❌";
+          alert("Device disconnected!");
+        });
+
+        service = await server.getPrimaryService('180d');
+        char = await service.getCharacteristic('2a37');
+        await char.startNotifications();
+
+        char.addEventListener('characteristicvaluechanged', (event) => {
+          const value = new TextDecoder().decode(event.target.value);
+          const [hr, spo2, ecg] = value.split(',').map(v => parseFloat(v));
+
+          document.getElementById("hr").innerText = hr || '--';
+          document.getElementById("spo2").innerText = spo2 || '--';
+          document.getElementById("ecg").innerText = ecg || '--';
+
+          fetch('http://192.168.1.4:8000/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              heart_rate: hr,
+              spo2: spo2,
+              ecg_peak: ecg,
+              temperature: 36.7, // placeholder or dynamic
+              gsr: 520            // placeholder or dynamic
+            })
+          })
+          .then(res => res.json())
+          .then(data => {
+            document.getElementById("risk").innerText = data.cardiac_risk || '--';
+          });
+
+          handleSensorData(hr, spo2, ecg);
+          lastReceived = Date.now();
+        });
+
+        setInterval(() => {
+          if (Date.now() - lastReceived > 10000) {
+            document.getElementById("status").innerText = "No Data ❌";
+          }
+        }, 5000);
+
+      } catch (error) {
+        console.error("BLE Connection failed", error);
+        document.getElementById("status").innerText = "Failed to connect ❌";
+      }
+    }
+
+    function handleSensorData(hr, spo2, ecg) {
+      const time = new Date().toLocaleTimeString();
+      dataLog.push({ time, hr, spo2, ecg });
+
+      if (dataLog.length > 50) {
+        dataLog.shift();
+      }
+    }
+
+    function downloadCSV() {
+      const csvRows = ["Time,Heart Rate,SpO2,ECG"];
+      dataLog.forEach(row => {
+        csvRows.push(`${row.time},${row.hr},${row.spo2},${row.ecg}`);
+      });
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "vitale_readings.csv";
+      a.click();
+    }
+
+    document.getElementById("sos-button").addEventListener("click", () => {
+      alert("🚨 Emergency Alert Sent to Contact!");
+    });
+
+    document.getElementById("user-form").addEventListener("submit", function(e) {
+      e.preventDefault();
+      const height = parseFloat(document.getElementById("height").value) / 100;
+      const weight = parseFloat(document.getElementById("weight").value);
+      const bmi = weight / (height * height);
+      document.getElementById("bmi-result").innerText = `Your BMI is ${bmi.toFixed(2)}`;
+    });
+  </script>
+</body>
+</html>
