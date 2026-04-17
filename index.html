@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SensoPlast Microplastics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#0284c7" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">SensoPlast <span class="pill">Microplastics</span></div>
+      <div class="spacer"></div>
+      <button id="themeToggle" class="icon-btn" title="Toggle theme">✨</button>
+    </header>
+
+    <main class="content">
+      <nav class="tabs" id="nav">
+        <a href="#/" data-route="/" class="tab active">Dashboard</a>
+        <a href="#/samples" data-route="/samples" class="tab">Samples</a>
+        <a href="#/upload" data-route="/upload" class="tab">Upload</a>
+        <a href="#/settings" data-route="/settings" class="tab">Settings</a>
+      </nav>
+
+      <section id="view"></section>
+    </main>
+  </div>
+
+  <script type="module" src="./router.js"></script>
+  <script type="module" src="./data.js"></script>
+  <script type="module" src="./views.js"></script>
+  <script type="module" src="./main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+    }
+  </script>
+</body>
+</html>
+
